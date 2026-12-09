@@ -184,40 +184,24 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       rollUnder
     })
 
+    // Athletes add a positive Luck modifier to Strength, Agility and Stamina
+    // checks, and the training die on a SHIFT click. Both go to the system as
+    // per-roll modifiers, so they are added to the roll and named on the card.
     if (ability === 'str' || ability === 'agl' || ability === 'sta') {
-      const abilityRef = this.actor.system.abilities[ability]
-
-      // Temporarily modify the ability and its modifier
-      const oldMod = CONFIG.DCC.abilityModifiers[abilityRef.value]
-      const oldLabel = CONFIG.DCC.abilities[ability]
-      // If the actor has a positive luck modifier, apply it to Strength, Agility, or Stamina checks
-      if (this.actor.system.abilities.lck.mod > 0) {
-        CONFIG.DCC.abilities[ability] = 'XCC.Athlete.' + ability
-        CONFIG.DCC.abilityModifiers[abilityRef.value] = oldMod + this.actor.system.abilities.lck.mod
-      }
-
-      // If the user is holding shift, add the training die to the action dice
-      const oldDie = this.actor.system.attributes.actionDice.value
-      if (event.shiftKey) {
-        this.actor.system.attributes.actionDice.value += '+' + (this.actor.system.class?.trainingDie || 0)
-      }
-
-      // Roll the ability check
-      this.actor.rollAbilityCheck(ability, options)
-
-      // Restore the original values after the roll
-      if (this.actor.system.abilities.lck.mod > 0) {
-        CONFIG.DCC.abilityModifiers[abilityRef.value] = oldMod
-        CONFIG.DCC.abilities[ability] = oldLabel
-        abilityRef.mod = oldMod
-        abilityRef.label = oldLabel
+      const modifiers = []
+      const luckMod = parseInt(this.actor.system.abilities.lck.mod) || 0
+      if (luckMod > 0) {
+        modifiers.push({ label: game.i18n.localize('DCC.AbilityLck'), value: luckMod })
       }
       if (event.shiftKey) {
-        this.actor.system.attributes.actionDice.value = oldDie
+        const trainingDie = XCCActorSheet.classDieModifier(
+          game.i18n.localize('XCC.Athlete.TrainingDie'), this.actor.system.class?.trainingDie)
+        if (trainingDie) modifiers.push(trainingDie)
       }
-    } else {
-      this.actor.rollAbilityCheck(ability, options)
+      if (modifiers.length) options.modifiers = modifiers
     }
+
+    return this.actor.rollAbilityCheck(ability, options)
   }
 
   static async rollGrappleAttack (event, target) {
