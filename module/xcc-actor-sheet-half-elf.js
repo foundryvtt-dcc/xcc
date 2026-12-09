@@ -624,15 +624,12 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     // Make a default ability check for non-perception checks
     if (ability !== 'per') return this.actor.rollAbilityCheck(ability, options)
 
-    // Add the charisma die to the action dice
-    const oldDie = this.actor.system.attributes.actionDice.value
-    this.actor.system.attributes.actionDice.value += '+' + (this.actor.system.class?.charismaDie || 0)
+    // Add the charisma die as a per-roll modifier
+    const charismaDie = XCCActorSheet.classDieModifier(
+      game.i18n.localize('DCC.system.class.charismaDie'), this.actor.system.class?.charismaDie)
+    if (charismaDie) options.modifiers = [charismaDie]
 
-    // Roll the ability check
-    this.actor.rollAbilityCheck(ability, options)
-
-    // Restore the original value after the roll
-    this.actor.system.attributes.actionDice.value = oldDie
+    return this.actor.rollAbilityCheck(ability, options)
   }
 
   _onRender (context, options) {

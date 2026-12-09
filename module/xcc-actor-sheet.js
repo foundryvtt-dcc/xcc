@@ -316,6 +316,19 @@ export class XCCActorSheet extends DCCActorSheet {
   static GRANDSTANDING_SPECTACULAR_TOTAL = 20
 
   /**
+   * A class die (training die, charisma die) as a per-roll modifier for the
+   * system's `rollAbilityCheck(ability, { modifiers })`.
+   * @param {string} label  Label shown on the roll card and in the roll dialog
+   * @param {string} die    The die as stored on the sheet, e.g. '1d5' or 'd5'
+   * @returns {{label: string, dice: string}|null} null when the sheet holds no die
+   */
+  static classDieModifier (label, die) {
+    const match = /^\s*(\d*)d(\d+)\s*$/i.exec(String(die ?? ''))
+    if (!match) return null
+    return { label, dice: `${match[1] || 1}d${match[2]}` }
+  }
+
+  /**
    * Has this crawler already taken their turn in the spotlight? One check per
    * crawl, win or lose. This is the test that stops the roll - the sheet and
    * HUD can both be showing a stale render, and a macro reaches it too.
