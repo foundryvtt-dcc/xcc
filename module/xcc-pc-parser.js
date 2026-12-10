@@ -1,8 +1,7 @@
 /* global game, ui, CONFIG */
 /* eslint-disable import/no-absolute-path */
 import EntityImages from '/systems/dcc/module/entity-images.js'
-import { getFirstDie, getFirstMod } from '/systems/dcc/module/utilities.js'
-import DCC from '/systems/dcc/module/config.js'
+import { abilityModifier, getFirstDie, getFirstMod } from '/systems/dcc/module/utilities.js'
 
 /**
  *  Parses Player Stat Blocks (e.g. from Purple Sorcerer) into an Actor sheet
@@ -132,7 +131,7 @@ function _parseJSONPCs (pcObject) {
       pc['saves.ref.value'] = pcObject.saveReflex
       pc['saves.ref.classBonus'] = pcObject.saveReflex
       if (pcObject.agilityScore) {
-        const agilityMod = DCC.abilityModifiers[pcObject.agilityScore]
+        const agilityMod = abilityModifier(pcObject.agilityScore)
         if (agilityMod !== 0) {
           pc['saves.ref.classBonus'] = parseInt(pcObject.saveReflex) + (agilityMod * -1)
         }
@@ -142,7 +141,7 @@ function _parseJSONPCs (pcObject) {
       pc['saves.frt.value'] = pcObject.saveFort
       pc['saves.frt.classBonus'] = pcObject.saveFort
       if (pcObject.staminaScore) {
-        const staminaMod = DCC.abilityModifiers[pcObject.staminaScore]
+        const staminaMod = abilityModifier(pcObject.staminaScore)
         if (staminaMod !== 0) {
           pc['saves.frt.classBonus'] = parseInt(pcObject.saveFort) + (staminaMod * -1)
         }
@@ -152,7 +151,7 @@ function _parseJSONPCs (pcObject) {
       pc['saves.wil.value'] = pcObject.saveWill
       pc['saves.wil.classBonus'] = pcObject.saveWill
       if (pcObject.personalityScore) {
-        const personalityMod = DCC.abilityModifiers[pcObject.personalityScore]
+        const personalityMod = abilityModifier(pcObject.personalityScore)
         if (personalityMod !== 0) {
           pc['saves.wil.classBonus'] = parseInt(pcObject.saveWill) + (personalityMod * -1)
         }
