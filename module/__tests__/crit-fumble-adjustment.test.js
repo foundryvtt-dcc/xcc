@@ -14,7 +14,7 @@ import XCCActorSheetHalfElf from '../xcc-actor-sheet-half-elf.js'
 const CRIT = 'DCC.CritAdjustment'
 const FUMBLE = 'DCC.FumbleAdjustment'
 
-let automate, natural, faces
+let automate, natural, faces, targetAC, grappleCritDie, grappleCritRange
 
 const makeRoll = () => ({
   total: natural,
@@ -29,9 +29,12 @@ const makeRoll = () => ({
 
 beforeEach(() => {
   automate = true
+  targetAC = undefined
+  grappleCritDie = '1d8'
+  grappleCritRange = 20
   game.i18n.localize = (key) => key
   game.settings.get = vi.fn((_scope, key) => key === 'automateDamageFumblesCrits' && automate)
-  game.user = { id: 'u1', targets: { first: () => undefined } }
+  game.user = { id: 'u1', targets: { first: () => targetAC && { actor: { system: { attributes: { ac: { value: targetAC } } } } } } }
   game.tables = []
   game.packs = new Map()
   game.dcc = {
@@ -60,7 +63,7 @@ const makeActor = (critMod, fumbleMod) => ({
       critical: { die: '1d10', table: 'III', otherMod: critMod },
       fumble: { die: '1d4', otherMod: fumbleMod }
     },
-    class: { trainingDie: '', unarmedDamage: '1d3', grappleCritDie: '1d8', backstab: '+0' },
+    class: { trainingDie: '', unarmedDamage: '1d3', grappleCritDie, grappleCritRange, backstab: '+0' },
     details: { attackBonus: '+0', critRange: 20 }
   }
 })
@@ -91,7 +94,8 @@ async function attack (sheet, roll, { critMod = 0, fumbleMod = 0 } = {}) {
   natural = roll
   await attacks[sheet](makeActor(critMod, fumbleMod))
   const find = (dieLabel) => game.dcc.DCCRoll.createRoll.mock.calls.map(([terms]) => terms).find(terms => terms[0].dieLabel === dieLabel)
-  return { card: ChatMessage.create.mock.calls[0][0].system, critTerms: find('DCC.Critical'), fumbleTerms: find('DCC.Fumble') }
+  const { system: card, flags } = ChatMessage.create.mock.calls[0][0]
+  return { card, flags, critTerms: find('DCC.Critical'), fumbleTerms: find('DCC.Fumble') }
 }
 
 test.each([
@@ -132,4 +136,28 @@ test('with no adjustment the rolls are unchanged', async () => {
   const { card, critTerms } = await attack('half-elf', 20)
   expect(critTerms).toEqual([{ type: 'Compound', dieLabel: 'DCC.Critical', formula: '1d10+1' }])
   expect(card.critRollFormula).toBe('1d10+1')
+})
+
+test('athlete: Luck is added once when the crit die has no count, the field\'s default', async () => {
+  grappleCritDie = 'd4'
+  const { critTerms } = await attack('athlete', 20)
+  expect(critTerms).toEqual([{ type: 'Compound', dieLabel: 'DCC.Critical', formula: '1d4+1' }])
+})
+
+test.each([
+  ['a roll in the crit range that misses is no crit', { roll: 18, ac: 19 }, { isCrit: false, isNaturalCrit: false, critNeedsHit: false, note: '' }],
+  ['one that hits is', { roll: 18, ac: 18 }, { isCrit: true, isNaturalCrit: true, critNeedsHit: false, note: '' }],
+  ['a natural 20 always is', { roll: 20, ac: 30 }, { isCrit: true, isNaturalCrit: true, critNeedsHit: false, note: '' }],
+  ['with no target the card notes that it needs a hit', { roll: 18 }, { isCrit: true, isNaturalCrit: false, critNeedsHit: true, note: 'DCC.CritNeedsHitNote' }]
+])('athlete: %s', async (_name, { roll, ac }, expected) => {
+  grappleCritRange = 18
+  targetAC = ac
+  const { card, flags, critTerms } = await attack('athlete', roll)
+  expect({
+    isCrit: flags['dcc.isCrit'],
+    isNaturalCrit: flags['dcc.isNaturalCrit'],
+    critNeedsHit: flags['dcc.critNeedsHit'],
+    note: card.critNeedsHitNote
+  }).toEqual(expected)
+  expect(Boolean(critTerms)).toBe(expected.isCrit)
 })

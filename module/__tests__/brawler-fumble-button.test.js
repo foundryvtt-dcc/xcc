@@ -75,7 +75,7 @@ test('clicking rolls the stored formula as a fumble and marks the card', async (
 
   await clickHandler({ preventDefault: vi.fn() })
 
-  expect(createRoll.mock.calls[0][0][0].formula).toEqual('d4-1')
+  expect(createRoll.mock.calls[0][0][0].formula).toEqual('1d4-1')
   expect(toMessage).toHaveBeenCalledWith(expect.objectContaining({
     flavor: 'DCC.Fumble (Table 4-2: Fumbles)',
     flags: { 'dcc.RollType': 'Fumble' }
@@ -92,7 +92,7 @@ test('the button roll includes the DCC fumble adjustment (#29)', async () => {
   await clickHandler({ preventDefault: vi.fn() })
 
   expect(createRoll.mock.calls[0][0]).toEqual([
-    { type: 'Compound', dieLabel: 'DCC.Fumble', formula: 'd4-1' },
+    { type: 'Compound', dieLabel: 'DCC.Fumble', formula: '1d4-1' },
     { type: 'Modifier', label: 'DCC.FumbleAdjustment', formula: '-1', flavor: 'DCC.FumbleAdjustment' }
   ])
 })

@@ -284,9 +284,15 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     }
     /* Check for crit or fumble */
     const fumble = (d20RollResult === 1)
-    const naturalCrit = (d20RollResult >= critRange)
+    // As in the system, a roll in the crit range is only a crit if it hits.
+    // With no target the crit still rolls, but isn't a natural crit yet: that
+    // flag awards Fleeting Luck.
+    const hit = XCCActorSheet.judgeHit(attackRoll, options.targets)
     const isArmorTooHeavy = this.isArmorTooHeavy()
-    const crit = (naturalCrit) && !isArmorTooHeavy
+    const threat = d20RollResult >= critRange && hit !== false
+    const crit = threat && !isArmorTooHeavy
+    const critNeedsHit = crit && hit === undefined
+    const naturalCrit = threat && hit === true
 
     const attackRollResult = {
       d20RollResult,
@@ -399,6 +405,7 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       'dcc.isFumble': false,
       'dcc.isCrit': attackRollResult.crit,
       'dcc.isNaturalCrit': attackRollResult.naturalCrit,
+      'dcc.critNeedsHit': critNeedsHit,
       'dcc.isMelee': true,
       'dcc.isArmorTooHeavy': isArmorTooHeavy,
       'dcc.isGrapple': true,
@@ -423,6 +430,7 @@ class XCCActorSheetAthlete extends XCCActorSheet {
         damageRoll,
         damageRollFormula,
         critInlineRoll,
+        critNeedsHitNote: critNeedsHit ? game.i18n.localize('DCC.CritNeedsHitNote') : '',
         critPrompt,
         critRoll,
         critRollFormula,
@@ -483,6 +491,9 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     let crit = message.getFlag('dcc', 'isArmorTooHeavy') ? game.i18n.format('XCC.Athlete.ArmorWarning') : ''
     if (message.getFlag('dcc', 'isCrit')) {
       crit = `<p class="emote-alert critical">${message.system.critPrompt}!</p> ${message.system.critInlineRoll}`
+      if (message.system.critNeedsHitNote) {
+        crit += `<p class="emote-note crit-needs-hit-note"><em>${message.system.critNeedsHitNote}</em></p>`
+      }
     }
     const fumble = ''
 

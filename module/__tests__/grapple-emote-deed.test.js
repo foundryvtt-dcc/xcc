@@ -46,3 +46,15 @@ test('a failed deed die is not', () => {
   expect(emote(false)).toContain('class="inline-roll"')
   expect(emote(false)).not.toContain('critical')
 })
+
+test('an unconfirmed crit keeps its note in the emote', () => {
+  game.i18n.translations['XCC.GrappleRollEmote'] = '{crit}'
+  const messageContent = { innerHTML: '' }
+  XCCActorSheetAthlete.emoteGrappleRoll({
+    rolls: [{ total: 18, toAnchor: () => ({ outerHTML: '' }) }],
+    isContentVisible: true,
+    system: { critPrompt: 'Critical', critInlineRoll: '', critNeedsHitNote: 'needs a hit', damageInlineRoll: '' },
+    getFlag: (_scope, key) => key === 'isCrit'
+  }, { querySelector: () => messageContent })
+  expect(messageContent.innerHTML).toContain('needs a hit')
+})
