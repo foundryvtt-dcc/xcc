@@ -84,13 +84,11 @@ test.each([
   expect(await brawler(roll)).toEqual(expected)
 })
 
-test('athlete: the grapple is opposed, so the target\'s AC does not decide the technique', async () => {
-  expect(await athlete({ natural: 8, ac: 30 }))
-    .toEqual({ deedRollSuccess: true, deedNeedsHitNote: 'XCC.Athlete.TechniqueNeedsGrappleNote' })
-})
-
-test('athlete: a natural 1 is no technique, a natural max needs no note', async () => {
-  expect(await athlete({ natural: 1 })).toEqual(FAILED)
-  ChatMessage.create.mockClear()
-  expect(await athlete({ natural: 20 })).toEqual(SUCCEEDED)
+test.each([
+  ['a grapple that misses the target\'s AC is no technique', { natural: 8, ac: 13 }, FAILED],
+  ['one that reaches it is', { natural: 9, ac: 13 }, SUCCEEDED],
+  ['with no target the card notes that it needs the grapple', { natural: 8 },
+    { deedRollSuccess: true, deedNeedsHitNote: 'XCC.Athlete.TechniqueNeedsGrappleNote' }]
+])('athlete: %s', async (_name, roll, expected) => {
+  expect(await athlete(roll)).toEqual(expected)
 })

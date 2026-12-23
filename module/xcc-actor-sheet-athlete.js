@@ -355,9 +355,8 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       damagePrompt = game.i18n.localize('DCC.RollDamage')
     }
 
-    // Deed roll result. A grapple is opposed by the target's own check rather
-    // than its AC, so whether it lands isn't known here.
-    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll)
+    // Deed roll result
+    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll, options.targets)
     const deedNeedsHitNote = deedNeedsHit ? game.i18n.localize('XCC.Athlete.TechniqueNeedsGrappleNote') : ''
 
     // Crit roll

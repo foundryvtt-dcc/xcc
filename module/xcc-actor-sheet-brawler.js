@@ -294,8 +294,7 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     }
 
     // Deed roll result
-    const targetAC = parseInt(options.targets?.first?.()?.actor?.system?.attributes?.ac?.value)
-    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll, targetAC)
+    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll, options.targets)
     const deedNeedsHitNote = deedNeedsHit ? game.i18n.localize('DCC.DeedNeedsHitNote') : ''
 
     // Crit roll

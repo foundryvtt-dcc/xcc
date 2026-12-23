@@ -331,14 +331,15 @@ export class XCCActorSheet extends DCCActorSheet {
   /**
    * Did the deed die earn its deed? Same rule as the system's own attacks
    * (`rollToHit`): the deed die shows 3+ AND the attack hits. A natural 1
-   * always misses and the action die's maximum always hits. With no AC to
-   * compare against the hit is unknown, so the deed stands but needs a note.
+   * always misses and the action die's maximum always hits. With no target
+   * the hit is unknown, so the deed stands but needs a note.
    *
-   * @param {Roll} attackRoll    The evaluated attack: action die, then deed die
-   * @param {number} [targetAC]  AC the attack has to reach, when it is known
+   * @param {Roll} attackRoll       The evaluated attack: action die, then deed die
+   * @param {Set<Token>} [targets]  The user's targets; the first one's AC counts
    * @returns {{deedRollSuccess: boolean, deedNeedsHit: boolean}}
    */
-  static judgeDeed (attackRoll, targetAC) {
+  static judgeDeed (attackRoll, targets) {
+    const targetAC = parseInt(targets?.first?.()?.actor?.system?.attributes?.ac?.value)
     const [actionDie, deedDie] = attackRoll.dice
     const autoHit = actionDie.total === actionDie.faces
     const hitKnown = autoHit || Number.isFinite(targetAC)
