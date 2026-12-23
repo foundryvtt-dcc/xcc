@@ -2,6 +2,7 @@
 import XCCActorSheet from './xcc-actor-sheet.js'
 import { ensurePlus, getCritTableResult, getFumbleTableResult } from '/systems/dcc/module/utilities.js'
 import { globals } from './settings.js'
+import { buildCritRoll, buildFumbleRoll } from './xcc-utils.js'
 
 class XCCActorSheetBrawler extends XCCActorSheet {
   static DEFAULT_OPTIONS = {
@@ -77,7 +78,7 @@ class XCCActorSheetBrawler extends XCCActorSheet {
       </div>`)
     html.querySelector('[data-action="xccRollDoubleOnesFumble"]')?.addEventListener('click', async (event) => {
       event.preventDefault()
-      const roll = await game.dcc.DCCRoll.createRoll([{ type: 'Compound', dieLabel: game.i18n.localize('DCC.Fumble'), formula }])
+      const roll = await game.dcc.DCCRoll.createRoll(buildFumbleRoll(actor, formula).terms)
       await roll.evaluate()
       // DCC looks the result up on the fumble table from this flavor
       await roll.toMessage({
@@ -306,19 +307,14 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     let critText = ''
     const luckMod = ensurePlus(this.actor.system.abilities.lck.mod)
     if (attackRollResult.crit) {
-      critRollFormula = `${this.actor.system.attributes.critical?.die || 'd4'}${luckMod}`
+      const { formula, terms: critTerms } = buildCritRoll(this.actor, `${this.actor.system.attributes.critical?.die || 'd4'}${luckMod}`)
+      critRollFormula = formula
       const criticalText = game.i18n.localize('DCC.Critical')
       const critTableText = game.i18n.localize('DCC.CritTable')
       critInlineRoll = await foundry.applications.ux.TextEditor.enrichHTML(`[[/r ${critRollFormula} # ${criticalText} (${critTableText} ${critTableName})]] (${critTableText} ${critTableName})`)
       if (automateDamageFumblesCrits) {
         critPrompt = game.i18n.localize('DCC.Critical')
-        critRoll = game.dcc.DCCRoll.createRoll([
-          {
-            type: 'Compound',
-            dieLabel: game.i18n.localize('DCC.Critical'),
-            formula: critRollFormula
-          }
-        ])
+        critRoll = game.dcc.DCCRoll.createRoll(critTerms)
         await critRoll.evaluate()
         foundry.utils.mergeObject(critRoll.options, { 'dcc.isCritRoll': true })
         rolls.push(critRoll)
@@ -345,18 +341,13 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     let fumbleRoll
     const inverseLuckMod = ensurePlus((parseInt(this.actor.system.abilities.lck.mod) * -1).toString())
     if (attackRollResult.fumble) {
-      fumbleRollFormula = `${this.actor.system.attributes.fumble.die}${inverseLuckMod}`
+      const { formula, terms: fumbleTerms } = buildFumbleRoll(this.actor, `${this.actor.system.attributes.fumble.die}${inverseLuckMod}`)
+      fumbleRollFormula = formula
       fumbleInlineRoll = await foundry.applications.ux.TextEditor.enrichHTML(`[[/r ${fumbleRollFormula} # Fumble (${fumbleTableName})]] (${fumbleTableName})`)
       fumblePrompt = game.i18n.localize('DCC.RollFumble')
       if (automateDamageFumblesCrits) {
         fumblePrompt = game.i18n.localize('DCC.Fumble')
-        fumbleRoll = game.dcc.DCCRoll.createRoll([
-          {
-            type: 'Compound',
-            dieLabel: game.i18n.localize('DCC.Fumble'),
-            formula: fumbleRollFormula
-          }
-        ])
+        fumbleRoll = game.dcc.DCCRoll.createRoll(fumbleTerms)
         await fumbleRoll.evaluate()
         foundry.utils.mergeObject(fumbleRoll.options, { 'dcc.isFumbleRoll': true })
         rolls.push(fumbleRoll)

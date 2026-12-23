@@ -329,23 +329,34 @@ export class XCCActorSheet extends DCCActorSheet {
   }
 
   /**
-   * Did the deed die earn its deed? Same rule as the system's own attacks
-   * (`rollToHit`): the deed die shows 3+ AND the attack hits. A natural 1
-   * always misses and the action die's maximum always hits. With no target
-   * the hit is unknown, so the deed stands but needs a note.
+   * Did the attack hit? Same rule as the system's own attacks (`rollToHit`):
+   * a natural 1 always misses and the action die's maximum always hits. With
+   * no target any other roll is unknown.
+   *
+   * @param {Roll} attackRoll       The evaluated attack, action die first
+   * @param {Set<Token>} [targets]  The user's targets; the first one's AC counts
+   * @returns {boolean|undefined}   undefined when there is no AC to compare with
+   */
+  static judgeHit (attackRoll, targets) {
+    const [actionDie] = attackRoll.dice
+    if (actionDie.total === 1) return false
+    if (actionDie.total === actionDie.faces) return true
+    const targetAC = parseInt(targets?.first?.()?.actor?.system?.attributes?.ac?.value)
+    return Number.isFinite(targetAC) ? attackRoll.total >= targetAC : undefined
+  }
+
+  /**
+   * Did the deed die earn its deed? It has to show 3+ AND the attack has to
+   * hit. When the hit is unknown the deed stands but needs a note.
    *
    * @param {Roll} attackRoll       The evaluated attack: action die, then deed die
    * @param {Set<Token>} [targets]  The user's targets; the first one's AC counts
    * @returns {{deedRollSuccess: boolean, deedNeedsHit: boolean}}
    */
   static judgeDeed (attackRoll, targets) {
-    const targetAC = parseInt(targets?.first?.()?.actor?.system?.attributes?.ac?.value)
-    const [actionDie, deedDie] = attackRoll.dice
-    const autoHit = actionDie.total === actionDie.faces
-    const hitKnown = autoHit || Number.isFinite(targetAC)
-    const missed = actionDie.total === 1 || (!autoHit && hitKnown && attackRoll.total < targetAC)
-    const deedRollSuccess = deedDie?.total > 2 && !missed
-    return { deedRollSuccess, deedNeedsHit: deedRollSuccess && !hitKnown }
+    const hit = XCCActorSheet.judgeHit(attackRoll, targets)
+    const deedRollSuccess = attackRoll.dice[1]?.total > 2 && hit !== false
+    return { deedRollSuccess, deedNeedsHit: deedRollSuccess && hit === undefined }
   }
 
   /**
