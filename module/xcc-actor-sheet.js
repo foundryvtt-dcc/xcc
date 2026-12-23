@@ -346,6 +346,28 @@ export class XCCActorSheet extends DCCActorSheet {
   }
 
   /**
+   * The card flags that let the system's attack cards name the target, say
+   * whether the attack hit and hide a miss's damage. As in the system, a hit
+   * can also apply its damage, if the auto-apply setting is on. No flags when
+   * the target's AC can't be read.
+   *
+   * @param {Set<Token>} [targets]  The user's targets; the first one counts
+   * @param {boolean|undefined} hit  Whether the attack hit it
+   * @returns {Object}
+   */
+  static targetFlags (targets, hit) {
+    const target = targets?.first?.()
+    const ac = parseInt(target?.actor?.system?.attributes?.ac?.value)
+    if (hit === undefined || !Number.isFinite(ac)) return {}
+    return {
+      'dcc.hasTarget': true,
+      'dcc.hitsTarget': hit,
+      'dcc.targetName': target.name ?? target.actor.name ?? '',
+      ...(target.actor.uuid ? { 'dcc.targetUuid': target.actor.uuid } : {})
+    }
+  }
+
+  /**
    * Did the deed die earn its deed? It has to show 3+ AND the attack has to
    * hit. When the hit is unknown the deed stands but needs a note.
    *

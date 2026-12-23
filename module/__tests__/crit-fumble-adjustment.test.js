@@ -6,6 +6,7 @@
  */
 import { beforeEach, expect, test, vi } from 'vitest'
 import '/systems/dcc/module/__mocks__/foundry.js'
+import { RollsWeaponMixin } from '/systems/dcc/module/actor/rolls-weapon-mixin.mjs'
 
 import XCCActorSheetAthlete from '../xcc-actor-sheet-athlete.js'
 import XCCActorSheetBrawler from '../xcc-actor-sheet-brawler.js'
@@ -14,7 +15,10 @@ import XCCActorSheetHalfElf from '../xcc-actor-sheet-half-elf.js'
 const CRIT = 'DCC.CritAdjustment'
 const FUMBLE = 'DCC.FumbleAdjustment'
 
-let automate, natural, faces, targetAC, grappleCritDie, grappleCritRange, weapon
+// The half-elf rolls its backstab through the system's real `rollToHit`
+const SystemActor = RollsWeaponMixin(class {})
+
+let automate, strictCrits, natural, faces, targetAC, agility, grappleCritDie, grappleCritRange, weapon
 
 const makeRoll = () => ({
   total: natural,
@@ -29,13 +33,16 @@ const makeRoll = () => ({
 
 beforeEach(() => {
   automate = true
+  strictCrits = true
+  faces = 20
+  agility = 10
   targetAC = undefined
   grappleCritDie = '1d8'
   grappleCritRange = 20
   weapon = { id: 'w1', name: 'Dagger', system: { actionDie: '1d20', toHit: '+0', damage: '1d4', critRange: 20, equipped: true, melee: true } }
   game.i18n.localize = (key) => key
-  game.settings.get = vi.fn((_scope, key) => key === 'automateDamageFumblesCrits' && automate)
-  game.user = { id: 'u1', targets: { first: () => targetAC && { actor: { system: { attributes: { ac: { value: targetAC } } } } } } }
+  game.settings.get = vi.fn((_scope, key) => ({ automateDamageFumblesCrits: automate, strictCriticalHits: strictCrits })[key] ?? false)
+  game.user = { id: 'u1', targets: { first: () => targetAC && { name: 'Goblin', actor: { uuid: 'Actor.goblin', system: { attributes: { ac: { value: targetAC } } } } } } }
   game.tables = []
   game.packs = new Map()
   game.dcc = {
@@ -52,13 +59,14 @@ beforeEach(() => {
   ChatMessage.create = vi.fn()
 })
 
-const makeActor = (critMod, fumbleMod) => ({
+const makeActor = (critMod, fumbleMod) => Object.assign(new SystemActor(), {
   id: 'a1',
+  type: 'Player',
   itemTypes: { armor: [] },
   getRollData: () => ({}),
   getActionDice: () => [{ formula: '1d20' }],
   system: {
-    abilities: { str: { mod: '+0' }, lck: { mod: '+1' } },
+    abilities: { agl: { value: agility }, str: { mod: '+0' }, lck: { mod: '+1' } },
     attributes: {
       actionDice: { value: '1d20' },
       critical: { die: '1d10', table: 'III', otherMod: critMod },
@@ -83,7 +91,6 @@ const attacks = {
     await XCCActorSheetAthlete.rollGrappleAttack.call(sheet, { preventDefault: vi.fn(), currentTarget: element, target: element }, element)
   },
   'half-elf': async (actor) => {
-    faces = 20
     await XCCActorSheetHalfElf.rollDowngradedBackstab({ preventDefault: vi.fn() }, weapon, actor)
   }
 }
@@ -187,4 +194,59 @@ test('half-elf: the backstab card speaks as the attacking actor', async () => {
   ChatMessage.getSpeaker = vi.fn(() => ({}))
   await attack('half-elf', 20)
   expect(ChatMessage.getSpeaker).toHaveBeenCalledWith({ actor: expect.objectContaining({ id: 'a1' }) })
+})
+
+// The system's Table 4-3 rules: which hand can crit, by Agility (#36)
+test.each([
+  ['a hand that can\'t crit doesn\'t', { hand: 'twoWeaponPrimary', agl: 15, roll: 14, ac: 10 }, { isCrit: false, hits: true }],
+  ['nor does it with no target', { hand: 'twoWeaponSecondary', agl: 18, roll: 14 }, { isCrit: false, hits: undefined }],
+  ['at Agility 16 the die\'s maximum must still beat the AC', { hand: 'twoWeaponPrimary', agl: 16, roll: 16, ac: 17 }, { isCrit: false, hits: false }],
+  ['and crits when it does', { hand: 'twoWeaponPrimary', agl: 16, roll: 16, ac: 16 }, { isCrit: true, hits: true }]
+])('half-elf two-weapon backstab: %s', async (_name, { hand, agl, roll, ac }, { isCrit, hits }) => {
+  Object.assign(weapon.system, { [hand]: true, actionDie: '1d16' })
+  faces = 16
+  agility = agl
+  targetAC = ac
+  const { flags } = await attack('half-elf', roll)
+  expect(flags['dcc.isCrit']).toBe(isCrit)
+  expect(flags['dcc.hitsTarget']).toBe(hits)
+})
+
+// The crit range is relative to a d20, whatever the weapon's own die (#37)
+test.each([
+  ['a d16\'s maximum is a natural crit', { die: 16, roll: 16 }, true],
+  ['strict crits scale the range up to a d24', { die: 24, roll: 23 }, false],
+  ['without them the range keeps its number', { die: 24, roll: 20, strict: false }, true],
+  ['and is capped at the die\'s maximum', { die: 16, roll: 15, range: 18, strict: false }, false]
+])('half-elf crit range: %s', async (_name, { die, roll, range = 20, strict = true }, isNaturalCrit) => {
+  Object.assign(weapon.system, { actionDie: `1d${die}`, critRange: range })
+  faces = die
+  strictCrits = strict
+  targetAC = 10
+  const { card, flags } = await attack('half-elf', roll)
+  expect(flags['dcc.isNaturalCrit']).toBe(isNaturalCrit)
+  expect(card.critRollFormula).toBe(isNaturalCrit ? '1d10+1' : '1d6+1')
+})
+
+// The system's cards read these to name the target and hide a miss's damage (#38)
+test.each(['brawler', 'half-elf'])('%s: the card records whether the attack hit its target', async (sheet) => {
+  targetAC = 12
+  const target = { 'dcc.hasTarget': true, 'dcc.targetName': 'Goblin', 'dcc.targetUuid': 'Actor.goblin' }
+  expect((await attack(sheet, 11)).flags).toMatchObject({ ...target, 'dcc.hitsTarget': false })
+  ChatMessage.create.mockClear()
+  expect((await attack(sheet, 12)).flags).toMatchObject({ ...target, 'dcc.hitsTarget': true })
+  ChatMessage.create.mockClear()
+  targetAC = undefined
+  expect((await attack(sheet, 12)).flags).not.toHaveProperty(['dcc.hasTarget'])
+})
+
+test('half-elf: a backstab adds the armor check penalty and uses the backstab damage', async () => {
+  Object.assign(weapon.system, { toHit: '+3', damage: '1d4+1', damageWeapon: '1d4', backstabDamage: '1d10' })
+  const actor = makeActor(0, 0)
+  actor.system.attributes.ac = { checkPenalty: '-2' }
+  natural = 12
+  await XCCActorSheetHalfElf.rollDowngradedBackstab({ preventDefault: vi.fn() }, weapon, actor)
+  expect(game.dcc.DCCRoll.createRoll.mock.calls[0][0][1].formula).toBe('+3-2')
+  expect(ChatMessage.create.mock.calls[0][0].system.damageRollFormula).toBe('1d10+1')
+  expect(weapon.system).toMatchObject({ toHit: '+3', damage: '1d4+1' })
 })
