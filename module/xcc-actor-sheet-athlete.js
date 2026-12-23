@@ -293,6 +293,10 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     const crit = threat && !isArmorTooHeavy
     const critNeedsHit = crit && hit === undefined
     const naturalCrit = threat && hit === true
+    // A grapple known to miss deals no damage. A hit gets no flags: the target
+    // still gets a check against it, so its damage isn't settled (or applied) yet.
+    const missFlags = hit === false ? XCCActorSheet.targetFlags(options.targets, hit) : {}
+    const missesTarget = missFlags['dcc.hitsTarget'] === false
 
     const attackRollResult = {
       d20RollResult,
@@ -328,7 +332,10 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     }
 
     let damageRoll, damageInlineRoll, damagePrompt
-    if (automateDamageFumblesCrits) {
+    if (missesTarget) {
+      damageRollFormula = ''
+      damageInlineRoll = ''
+    } else if (automateDamageFumblesCrits) {
       const flavorMatch = damageRollFormula.match(/\[(.*)]/)
       let flavor = ''
       if (flavorMatch) {
@@ -409,7 +416,8 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       'dcc.isMelee': true,
       'dcc.isArmorTooHeavy': isArmorTooHeavy,
       'dcc.isGrapple': true,
-      'dcc.isNoHeader': true
+      'dcc.isNoHeader': true,
+      ...missFlags
     }
     game.dcc.FleetingLuck.updateFlags(flags, attackRollResult.roll)
 
@@ -450,6 +458,10 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     await Hooks.callAll('dcc.rollWeaponAttack', rolls, messageData)
 
     messageData.content = await foundry.applications.handlebars.renderTemplate('systems/dcc/templates/chat-card-attack-result.html', { message: messageData })
+    if (missesTarget) {
+      // The system's plain card doesn't say so itself; its other cards replace this content
+      messageData.content += `<div class="pt-8">${game.i18n.localize('DCC.AttackMisses')} ${foundry.utils.escapeHTML(missFlags['dcc.targetName'])}.</div>`
+    }
     // Output the results
     ChatMessage.applyMode(messageData, rollMode)
     ChatMessage.create(messageData)
@@ -499,9 +511,11 @@ class XCCActorSheetAthlete extends XCCActorSheet {
 
     const damageInlineRoll = message.system.damageInlineRoll.replaceAll('@ab', message.system.deedDieRollResult)
 
-    const attackEmote = game.i18n.format('XCC.GrappleRollEmote', {
+    const missesTarget = message.getFlag('dcc', 'hasTarget') && message.getFlag('dcc', 'hitsTarget') === false
+    const attackEmote = game.i18n.format(missesTarget ? 'XCC.GrappleRollEmoteMiss' : 'XCC.GrappleRollEmote', {
       actionName: 'attacks',
       actorName: message.alias,
+      targetName: foundry.utils.escapeHTML(message.getFlag('dcc', 'targetName') ?? ''),
       weaponName: 'grapple',
       rollHTML: message.rolls[0].toAnchor().outerHTML,
       deedRollHTML,

@@ -250,3 +250,21 @@ test('half-elf: a backstab adds the armor check penalty and uses the backstab da
   expect(ChatMessage.create.mock.calls[0][0].system.damageRollFormula).toBe('1d10+1')
   expect(weapon.system).toMatchObject({ toHit: '+3', damage: '1d4+1' })
 })
+
+// The target still gets a check against a grapple, so only a miss is settled
+test('athlete: a grapple that misses a known AC says so and has no damage', async () => {
+  foundry.utils.escapeHTML = (text) => text
+  targetAC = 12
+  const miss = await attack('athlete', 11)
+  expect(miss.flags).toMatchObject({ 'dcc.hasTarget': true, 'dcc.hitsTarget': false, 'dcc.targetName': 'Goblin' })
+  expect(miss.card).toMatchObject({ damageInlineRoll: '', damageRollFormula: '' })
+  expect(ChatMessage.create.mock.calls[0][0].content).toContain('DCC.AttackMisses Goblin.')
+
+  for (const [roll, ac] of [[12, 12], [1, undefined]]) {
+    ChatMessage.create.mockClear()
+    targetAC = ac
+    const { card, flags } = await attack('athlete', roll)
+    expect(flags).not.toHaveProperty(['dcc.hasTarget'])
+    expect(card.damageRollFormula).not.toBe('')
+  }
+})

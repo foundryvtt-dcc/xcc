@@ -1,5 +1,5 @@
 /* eslint-disable import/no-absolute-path */
-/* global game */
+/* global game, foundry */
 /**
  * The athlete's grapple emote highlights a successful deed die. It read
  * `system.deedSucceed`, which is never written; the grapple message stores
@@ -57,4 +57,18 @@ test('an unconfirmed crit keeps its note in the emote', () => {
     getFlag: (_scope, key) => key === 'isCrit'
   }, { querySelector: () => messageContent })
   expect(messageContent.innerHTML).toContain('needs a hit')
+})
+
+test('a grapple that missed a known AC names the target instead of the damage', () => {
+  foundry.utils.escapeHTML = (text) => text
+  game.i18n.translations['XCC.GrappleRollEmoteMiss'] = 'misses {targetName}'
+  const messageContent = { innerHTML: '' }
+  const flags = { hasTarget: true, hitsTarget: false, targetName: 'Goblin' }
+  XCCActorSheetAthlete.emoteGrappleRoll({
+    rolls: [{ total: 11, toAnchor: () => ({ outerHTML: '' }) }],
+    isContentVisible: true,
+    system: { damageInlineRoll: '' },
+    getFlag: (_scope, key) => flags[key]
+  }, { querySelector: () => messageContent })
+  expect(messageContent.innerHTML).toBe('misses Goblin')
 })
