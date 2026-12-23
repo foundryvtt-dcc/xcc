@@ -71,8 +71,8 @@ export const calculateSpellCheckBonus = function (actor) {
  * @returns {{formula: string, terms: Object[]}} The formula for inline rolls, and the terms for `DCCRoll.createRoll`
  */
 const adjustedRoll = function (dieLabel, baseFormula, adjustment, label) {
-  // The system's compound terms add the Luck modifier twice to a die with no
-  // count ('d4+1', the grapple crit die's default)
+  // Give a die with no count ('d4', the grapple crit die's default) an explicit
+  // one: the system's compound terms only recognize dice written that way
   baseFormula = baseFormula.replace(/^d/, '1d')
   const terms = [{ type: 'Compound', dieLabel, formula: baseFormula }]
   if (!adjustment) return { formula: baseFormula, terms }

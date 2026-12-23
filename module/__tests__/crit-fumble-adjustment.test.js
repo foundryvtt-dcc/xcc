@@ -138,7 +138,7 @@ test('with no adjustment the rolls are unchanged', async () => {
   expect(card.critRollFormula).toBe('1d10+1')
 })
 
-test('athlete: Luck is added once when the crit die has no count, the field\'s default', async () => {
+test('athlete: a crit die with no count, the field\'s default, gets an explicit one', async () => {
   grappleCritDie = 'd4'
   const { critTerms } = await attack('athlete', 20)
   expect(critTerms).toEqual([{ type: 'Compound', dieLabel: 'DCC.Critical', formula: '1d4+1' }])
