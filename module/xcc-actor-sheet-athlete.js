@@ -355,9 +355,10 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       damagePrompt = game.i18n.localize('DCC.RollDamage')
     }
 
-    // Deed roll result
-    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll, options.targets)
-    const deedNeedsHitNote = deedNeedsHit ? game.i18n.localize('XCC.Athlete.TechniqueNeedsGrappleNote') : ''
+    // Deed roll result. The target still gets a check against the grapple, so
+    // even one that reaches its AC only succeeds if the grapple does.
+    const { deedRollSuccess } = XCCActorSheet.judgeDeed(attackRoll, options.targets)
+    const deedNeedsHitNote = deedRollSuccess ? game.i18n.localize('XCC.Athlete.TechniqueNeedsGrappleNote') : ''
 
     // Crit roll
     let critRollFormula = ''
@@ -479,9 +480,7 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       }
       deedRollHTML = game.i18n.format('XCC.Athlete.GrappleRollTrainingEmoteSegment', { deed: deedDieHTML })
       if (message.system.deedRollSuccess) {
-        deedRollHTML += game.i18n.localize(message.system.deedNeedsHitNote
-          ? 'XCC.Athlete.GrappleRollTrainingNeedsGrapple'
-          : 'XCC.Athlete.GrappleRollTrainingSuccess')
+        deedRollHTML += game.i18n.localize('XCC.Athlete.GrappleRollTrainingSuccess')
       }
     }
 
