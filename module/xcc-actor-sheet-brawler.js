@@ -1,6 +1,7 @@
 /* eslint-disable import/no-absolute-path */
 import XCCActorSheet from './xcc-actor-sheet.js'
 import { ensurePlus, getCritTableResult, getFumbleTableResult } from '/systems/dcc/module/utilities.js'
+import { applyAutomatedCardDamage } from '/systems/dcc/module/auto-apply-damage.mjs'
 import { globals } from './settings.js'
 import { buildCritRoll, buildFumbleRoll } from './xcc-utils.js'
 
@@ -364,12 +365,14 @@ class XCCActorSheetBrawler extends XCCActorSheet {
 
     const flags = {
       'dcc.isToHit': true,
+      'dcc.automated': automateDamageFumblesCrits,
       'dcc.isBackstab': false,
       'dcc.isFumble': attackRollResult.fumble,
       'dcc.isCrit': attackRollResult.crit,
       'dcc.isNaturalCrit': attackRollResult.naturalCrit,
       'dcc.isMelee': true,
-      'dcc.isUnarmed': true
+      'dcc.isUnarmed': true,
+      ...XCCActorSheet.targetFlags(options.targets, XCCActorSheet.judgeHit(attackRoll, options.targets))
     }
     // A natural 1 fighting unarmed is only a fumble if the other attack rolls
     // a 1 too - offer the fumble roll as a button instead (see the hook below)
@@ -384,7 +387,7 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     const messageData = {
       user: game.user.id,
       speaker,
-      flavor: game.i18n.format('DCC.AttackRoll', game.i18n.localize('XCC.Brawler.UnarmedAttack').toLowerCase()),
+      flavor: game.i18n.format('DCC.AttackRoll', { weapon: game.i18n.localize('XCC.Brawler.UnarmedAttack').toLowerCase() }),
       flags,
       rolls,
       system: {
@@ -420,7 +423,7 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     messageData.content = await foundry.applications.handlebars.renderTemplate('systems/dcc/templates/chat-card-attack-result.html', { message: messageData })
     // Output the results
     ChatMessage.applyMode(messageData, rollMode)
-    ChatMessage.create(messageData)
+    applyAutomatedCardDamage(await ChatMessage.create(messageData))
   }
 
   _onRender (context, options) {

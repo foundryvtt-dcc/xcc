@@ -63,6 +63,7 @@
     "MojoPointsHint": "Mojo points this crawler is holding. The same pool the Mojo tracker shows.",
     "GrappleRoll": "Grapple Roll",
     "GrappleRollEmote": "{actorName} attempts a DC{rollHTML} grapple {deedRollHTML}.<br/><br/>The target must make an attack check. If the roll is below {rollHTML}, the grapple deals {damageRollHTML} damage.<br/><br/>If {actorName} started the round grappling, instead of dealing damage, they can drag the target 5'.<br/><br/>The drag distance increases by 5’ for every 4 points the check failed by.<br/><br/>At DC{rollHTML} extra 5' applies at: {rollResult2}, {rollResult3}, {rollResult4}, etc.{crit}",
+    "GrappleRollEmoteMiss": "{actorName} attempts to grapple {targetName} and misses, rolling {rollHTML} {deedRollHTML}.{crit}",
     "ClassProperties": "Class Properties",
     "ClassAbilities": "Abilities",
     "Status": {

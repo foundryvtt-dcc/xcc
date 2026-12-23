@@ -5,6 +5,7 @@ import {
   getCritTableResult,
   getFumbleTableResult
 } from '/systems/dcc/module/utilities.js'
+import { applyAutomatedCardDamage } from '/systems/dcc/module/auto-apply-damage.mjs'
 import { globals } from './settings.js'
 import DiceChain from '/systems/dcc/module/dice-chain.js'
 import { buildCritRoll, buildFumbleRoll, signedFormula } from './xcc-utils.js'
@@ -186,107 +187,34 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     return context
   }
 
+  /**
+   * Roll a backstab through the DCC system's own `rollToHit`, so its hit, crit
+   * range and two-weapon rules apply. The armor check penalty is added to the
+   * to-hit, and the backstab damage takes the place of the weapon's own.
+   *
+   * @param {Item} weapon
+   * @param {Object} options   Roll options, with the user's `targets`
+   * @param {Actor} actor
+   * @returns {Promise<Object|null|undefined>}  As the system's `rollToHit`; empty when the roll is cancelled
+   */
   static async rollDowngradedToHit (weapon, options, actor) {
-    // Apply armor check penalty to backstab attacks;
-    const toHit = weapon.system?.toHit.replaceAll('@ab', actor.system.details.attackBonus) + ensurePlus(actor.system?.attributes?.ac?.checkPenalty || '0')
-    const actorActionDice = actor.getActionDice({ includeUntrained: true })[0].formula
+    const checkPenalty = ensurePlus(actor.system.attributes?.ac?.checkPenalty || '0')
 
-    const die = weapon.system?.actionDie || actorActionDice
-
-    let critRange = parseInt(weapon.system?.critRange || actor.system.details.critRange || 20)
-
-    /* If we don't have a valid formula, bail out here */
-    if (!Roll.validate(toHit)) {
-      return {
-        rolled: false,
-        formula: toHit
-      }
+    let damage = weapon.system.damage
+    if (weapon.system.backstabDamage) {
+      // Replace the weapon damage component, or all of it if there isn't one
+      damage = weapon.system.damageWeapon?.trim()
+        ? damage.replace(weapon.system.damageWeapon, weapon.system.backstabDamage)
+        : weapon.system.backstabDamage
     }
 
-    // Collate terms for the roll
-    const terms = [
-      {
-        type: 'Die',
-        label: game.i18n.localize('DCC.ActionDie'),
-        formula: die,
-        presets: actor.getActionDice({ includeUntrained: true })
-      },
-      {
-        type: 'Compound',
-        modifierLabel: game.i18n.localize('DCC.ToHit'),
-        formula: toHit
-      }
-    ]
-
-    // Add backstab bonus if required
-    terms.push({
-      type: 'Modifier',
-      label: game.i18n.localize('DCC.Backstab'),
-      presets: [],
-      formula: parseInt(actor.system?.class?.backstab || '+0')
+    // Layered over the real weapon, which must not change
+    const system = Object.create(weapon.system, {
+      toHit: { value: `${weapon.system.toHit ?? ''}${checkPenalty}`, enumerable: true },
+      damage: { value: damage, enumerable: true }
     })
-
-    // Allow modules to modify the terms before the roll is created
-    const proceed = Hooks.call('dcc.modifyAttackRollTerms', terms, actor, weapon, options)
-    if (!proceed) return // Cancel the attack roll if any listener returns false
-
-    /* Roll the Attack */
-    const rollOptions = Object.assign(
-      {
-        title: game.i18n.localize('DCC.ToHit')
-      },
-      options
-    )
-    const attackRoll = await game.dcc.DCCRoll.createRoll(terms, Object.assign({ critical: critRange }, actor.getRollData()), rollOptions)
-    await attackRoll.evaluate()
-
-    // Adjust crit range if the die size was adjusted
-    const strictCrits = game.settings.get('dcc', 'strictCriticalHits')
-    if (strictCrits) {
-      // Extract die sizes from the original and adjusted formulas
-      const originalDieMatch = die.match(/(\d+)d(\d+)/)
-      const adjustedDieMatch = attackRoll.formula.match(/(\d+)d(\d+)/)
-      if (originalDieMatch && adjustedDieMatch) {
-        const originalDieSize = parseInt(originalDieMatch[2])
-        const adjustedDieSize = parseInt(adjustedDieMatch[2])
-        if (originalDieSize !== adjustedDieSize) {
-          // Use proportional crit range calculation
-          critRange = game.dcc.DiceChain.calculateProportionalCritRange(critRange, originalDieSize, adjustedDieSize)
-        }
-      }
-    } else {
-      // Use the original logic (expand crit range)
-      critRange += parseInt(game.dcc.DiceChain.calculateCritAdjustment(die, attackRoll.formula))
-    }
-
-    const d20RollResult = attackRoll.dice[0].total
-    attackRoll.dice[0].options.dcc = {
-      upperThreshold: critRange
-    }
-
-    /* Check for crit or fumble */
-    const fumble = (d20RollResult === 1)
-    // As in the system, a backstab crits when it hits. With no target the crit
-    // still rolls, but isn't a natural crit yet: that flag awards Fleeting Luck.
-    const hit = XCCActorSheet.judgeHit(attackRoll, options.targets)
-    const crit = hit !== false
-    const critNeedsHit = hit === undefined
-    const inCritRange = d20RollResult >= critRange
-    const naturalCrit = inCritRange && hit === true
-
-    return {
-      d20RollResult,
-      crit,
-      critNeedsHit,
-      formula: game.dcc.DCCRoll.cleanFormula(attackRoll.terms),
-      fumble,
-      hitsAc: attackRoll.total,
-      inCritRange,
-      naturalCrit,
-      roll: attackRoll,
-      rolled: true,
-      weaponDamageFormula: weapon.damage
-    }
+    const backstabWeapon = Object.create(weapon, { system: { value: system, enumerable: true } })
+    return actor.rollToHit(backstabWeapon, Object.assign(options, { backstab: true }))
   }
 
   static async rollWeaponAttack (event, target) {
@@ -325,7 +253,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     options.targets = game.user.targets // Add targets set to options
     const attackRollResult = await XCCActorSheetHalfElf.rollDowngradedToHit(weapon, options, actor)
 
-    if (!attackRollResult) return // <-- if the attack roll is cancelled, return
+    if (!attackRollResult?.rolled) return // <-- if the attack roll is cancelled or its formula is invalid, return
 
     if (attackRollResult.naturalCrit) {
       options.naturalCrit = true
@@ -335,16 +263,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     rolls.push(attackRollResult.roll)
 
     // Damage roll
-    let damageRollFormula = weapon.system.damage
-    if (weapon.system?.backstabDamage) {
-      if (!weapon.system?.damageWeapon || weapon.system.damageWeapon.trim() === '') {
-        // No weapon damage component to replace, use backstab damage directly
-        damageRollFormula = weapon.system.backstabDamage
-      } else {
-        // Replace the weapon damage component with backstab damage
-        damageRollFormula = damageRollFormula.replace(weapon.system.damageWeapon, weapon.system.backstabDamage)
-      }
-    }
+    let damageRollFormula = attackRollResult.weaponDamageFormula
     let damageRoll, damageInlineRoll, damagePrompt
     if (automateDamageFumblesCrits) {
       const flavorMatch = damageRollFormula.match(/\[(.*)]/)
@@ -391,7 +310,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     if (attackRollResult.crit) {
       let critDie = `${weapon.system?.critDie || actor.system.attributes.critical?.die || '1d10'}`
       // Backstab criticals are reduced by 2 die steps unless the roll is in the crit range
-      if (!attackRollResult.inCritRange) { critDie = game.dcc.DiceChain.bumpDie(critDie, -2) }
+      if (attackRollResult.libResult.critSource === 'backstab-auto') { critDie = game.dcc.DiceChain.bumpDie(critDie, -2) }
       const { formula, terms: critTerms } = buildCritRoll(actor, `${critDie}${luckMod}`)
       critRollFormula = formula
       const criticalText = game.i18n.localize('DCC.Critical')
@@ -453,13 +372,16 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
 
     const flags = {
       'dcc.isToHit': true,
+      'dcc.automated': automateDamageFumblesCrits,
       'dcc.isBackstab': true,
       'dcc.isFumble': attackRollResult.fumble,
       'dcc.isCrit': attackRollResult.crit,
       'dcc.isNaturalCrit': attackRollResult.naturalCrit,
       'dcc.critNeedsHit': attackRollResult.critNeedsHit,
-      'dcc.isMelee': weapon.system?.melee
+      'dcc.isMelee': weapon.system?.melee,
+      ...XCCActorSheet.targetFlags(options.targets, attackRollResult.hitsTarget)
     }
+    if (weapon.system?.subdual) flags['dcc.subdual'] = true
     game.dcc.FleetingLuck.updateFlags(flags, attackRollResult.roll)
 
     // Speaker object for the chat cards
@@ -504,7 +426,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
 
     // Output the results
     ChatMessage.applyMode(messageData, rollMode)
-    ChatMessage.create(messageData)
+    applyAutomatedCardDamage(await ChatMessage.create(messageData))
   }
 
   static async rollSavingThrow (event, target) {
