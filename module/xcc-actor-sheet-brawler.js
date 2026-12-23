@@ -206,7 +206,6 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     let deedDieRoll
     let deedDieRollResult = ''
     let deedDieFormula = ''
-    let deedSucceed = false
     if (attackRoll.dice.length > 1) {
       attackRoll.dice[1].options.dcc = {
         lowerThreshold: 2,
@@ -218,7 +217,6 @@ class XCCActorSheetBrawler extends XCCActorSheet {
       deedDieRoll._total = attackRoll.dice[1].total
       deedDieRoll._evaluated = true
       deedDieRollResult = attackRoll.dice[1].total
-      deedSucceed = deedDieRollResult > 2
     }
     /* Check for crit or fumble */
     // Fighting unarmed (two d16 attacks) only fumbles on double 1s, which a
@@ -232,7 +230,6 @@ class XCCActorSheetBrawler extends XCCActorSheet {
       deedDieFormula,
       deedDieRollResult,
       deedDieRoll,
-      deedSucceed,
       crit,
       formula: game.dcc.DCCRoll.cleanFormula(attackRoll.terms),
       fumble,
@@ -297,7 +294,9 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     }
 
     // Deed roll result
-    const deedRollSuccess = deedDieRollResult > 2
+    const targetAC = parseInt(options.targets?.first?.()?.actor?.system?.attributes?.ac?.value)
+    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll, targetAC)
+    const deedNeedsHitNote = deedNeedsHit ? game.i18n.localize('DCC.DeedNeedsHitNote') : ''
 
     // Crit roll
     let critRollFormula = ''
@@ -414,6 +413,7 @@ class XCCActorSheetBrawler extends XCCActorSheet {
         deedDieRoll,
         deedDieRollResult,
         deedRollSuccess,
+        deedNeedsHitNote,
         fumbleInlineRoll,
         fumblePrompt,
         fumbleRoll,

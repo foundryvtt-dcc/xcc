@@ -177,6 +177,8 @@
       "DropdownLabel": "XCC Athlete",
       "GrappleRollTrainingEmoteSegment": "with a training roll of {deed}",
       "GrappleRollTrainingSuccess": " (wrestling technique succeeds)",
+      "GrappleRollTrainingNeedsGrapple": " (wrestling technique succeeds if the grapple does)",
+      "TechniqueNeedsGrappleNote": "The wrestling technique only succeeds if the grapple does.",
       "RollAgilityCheckHint": "Click to roll an Agility check, CMD/CTRL click for more options, SHIFT click to add the training die",
       "RollStrengthCheckHint": "Click to roll a Strength check, CMD/CTRL click for more options, SHIFT click to add the training die",
       "RollStaminaCheckHint": "Click to roll a Stamina check, CMD/CTRL click for more options, SHIFT click to add the training die",

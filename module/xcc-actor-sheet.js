@@ -329,6 +329,25 @@ export class XCCActorSheet extends DCCActorSheet {
   }
 
   /**
+   * Did the deed die earn its deed? Same rule as the system's own attacks
+   * (`rollToHit`): the deed die shows 3+ AND the attack hits. A natural 1
+   * always misses and the action die's maximum always hits. With no AC to
+   * compare against the hit is unknown, so the deed stands but needs a note.
+   *
+   * @param {Roll} attackRoll    The evaluated attack: action die, then deed die
+   * @param {number} [targetAC]  AC the attack has to reach, when it is known
+   * @returns {{deedRollSuccess: boolean, deedNeedsHit: boolean}}
+   */
+  static judgeDeed (attackRoll, targetAC) {
+    const [actionDie, deedDie] = attackRoll.dice
+    const autoHit = actionDie.total === actionDie.faces
+    const hitKnown = autoHit || Number.isFinite(targetAC)
+    const missed = actionDie.total === 1 || (!autoHit && hitKnown && attackRoll.total < targetAC)
+    const deedRollSuccess = deedDie?.total > 2 && !missed
+    return { deedRollSuccess, deedNeedsHit: deedRollSuccess && !hitKnown }
+  }
+
+  /**
    * Has this crawler already taken their turn in the spotlight? One check per
    * crawl, win or lose. This is the test that stops the roll - the sheet and
    * HUD can both be showing a stale render, and a macro reaches it too.

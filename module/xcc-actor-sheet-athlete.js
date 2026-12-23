@@ -269,7 +269,6 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     let deedDieRoll
     let deedDieRollResult = ''
     let deedDieFormula = ''
-    let deedSucceed = false
     if (attackRoll.dice.length > 1) {
       attackRoll.dice[1].options.dcc = {
         lowerThreshold: 2,
@@ -281,7 +280,6 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       deedDieRoll._total = attackRoll.dice[1].total
       deedDieRoll._evaluated = true
       deedDieRollResult = attackRoll.dice[1].total
-      deedSucceed = deedDieRollResult > 2
     }
     /* Check for crit or fumble */
     const fumble = (d20RollResult === 1)
@@ -294,7 +292,6 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       deedDieFormula,
       deedDieRollResult,
       deedDieRoll,
-      deedSucceed,
       crit,
       formula: game.dcc.DCCRoll.cleanFormula(attackRoll.terms),
       fumble,
@@ -358,8 +355,10 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       damagePrompt = game.i18n.localize('DCC.RollDamage')
     }
 
-    // Deed roll result
-    const deedRollSuccess = deedDieRollResult > 2
+    // Deed roll result. A grapple is opposed by the target's own check rather
+    // than its AC, so whether it lands isn't known here.
+    const { deedRollSuccess, deedNeedsHit } = XCCActorSheet.judgeDeed(attackRoll)
+    const deedNeedsHitNote = deedNeedsHit ? game.i18n.localize('XCC.Athlete.TechniqueNeedsGrappleNote') : ''
 
     // Crit roll
     let critRollFormula = ''
@@ -436,6 +435,7 @@ class XCCActorSheetAthlete extends XCCActorSheet {
         deedDieRoll,
         deedDieRollResult,
         deedRollSuccess,
+        deedNeedsHitNote,
         hitsAc: attackRollResult.hitsAc,
         targets: game.user.targets,
         weaponId: 'xcc.athlete.grapple',
@@ -480,7 +480,9 @@ class XCCActorSheetAthlete extends XCCActorSheet {
       }
       deedRollHTML = game.i18n.format('XCC.Athlete.GrappleRollTrainingEmoteSegment', { deed: deedDieHTML })
       if (message.system.deedRollSuccess) {
-        deedRollHTML += game.i18n.format('XCC.Athlete.GrappleRollTrainingSuccess')
+        deedRollHTML += game.i18n.localize(message.system.deedNeedsHitNote
+          ? 'XCC.Athlete.GrappleRollTrainingNeedsGrapple'
+          : 'XCC.Athlete.GrappleRollTrainingSuccess')
       }
     }
 

@@ -17,7 +17,8 @@ beforeEach(() => {
   Object.assign(game.i18n.translations, {
     'XCC.GrappleRollEmote': '{deedRollHTML}',
     'XCC.Athlete.GrappleRollTrainingEmoteSegment': '{deed}',
-    'XCC.Athlete.GrappleRollTrainingSuccess': ''
+    'XCC.Athlete.GrappleRollTrainingSuccess': '(succeeds)',
+    'XCC.Athlete.GrappleRollTrainingNeedsGrapple': '(succeeds if the grapple does)'
   })
 })
 
@@ -25,14 +26,14 @@ afterEach(() => {
   game.i18n.translations = saved
 })
 
-function emote (deedRollSuccess) {
+function emote (deedRollSuccess, deedNeedsHitNote = '') {
   const messageContent = { innerHTML: '' }
   const html = { querySelector: (sel) => (sel === '.message-content' ? messageContent : null) }
   XCCActorSheetAthlete.emoteGrappleRoll({
     rolls: [{ total: 15, toAnchor: () => ({ outerHTML: '<a>15</a>' }) }],
     isContentVisible: true,
     alias: 'Athlete',
-    system: { deedDieRollResult: deedRollSuccess ? 4 : 2, deedDieFormula: '1d4', deedRollSuccess, damageInlineRoll: '' },
+    system: { deedDieRollResult: deedRollSuccess ? 4 : 2, deedDieFormula: '1d4', deedRollSuccess, deedNeedsHitNote, damageInlineRoll: '' },
     getFlag: () => false
   }, html)
   return messageContent.innerHTML
@@ -45,4 +46,10 @@ test('a successful deed die is highlighted', () => {
 test('a failed deed die is not', () => {
   expect(emote(false)).toContain('class="inline-roll"')
   expect(emote(false)).not.toContain('critical')
+})
+
+test('the technique only claims success outright when the grapple is sure to land (#27)', () => {
+  expect(emote(true)).toContain('(succeeds)')
+  expect(emote(true, 'note')).toContain('(succeeds if the grapple does)')
+  expect(emote(false)).not.toContain('succeeds')
 })
