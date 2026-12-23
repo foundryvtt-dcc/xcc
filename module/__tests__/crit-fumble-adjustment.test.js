@@ -14,7 +14,7 @@ import XCCActorSheetHalfElf from '../xcc-actor-sheet-half-elf.js'
 const CRIT = 'DCC.CritAdjustment'
 const FUMBLE = 'DCC.FumbleAdjustment'
 
-let automate, natural, faces, targetAC, grappleCritDie, grappleCritRange
+let automate, natural, faces, targetAC, grappleCritDie, grappleCritRange, weapon
 
 const makeRoll = () => ({
   total: natural,
@@ -32,6 +32,7 @@ beforeEach(() => {
   targetAC = undefined
   grappleCritDie = '1d8'
   grappleCritRange = 20
+  weapon = { id: 'w1', name: 'Dagger', system: { actionDie: '1d20', toHit: '+0', damage: '1d4', critRange: 20, equipped: true, melee: true } }
   game.i18n.localize = (key) => key
   game.settings.get = vi.fn((_scope, key) => key === 'automateDamageFumblesCrits' && automate)
   game.user = { id: 'u1', targets: { first: () => targetAC && { actor: { system: { attributes: { ac: { value: targetAC } } } } } } }
@@ -67,8 +68,6 @@ const makeActor = (critMod, fumbleMod) => ({
     details: { attackBonus: '+0', critRange: 20 }
   }
 })
-
-const weapon = { id: 'w1', name: 'Dagger', system: { actionDie: '1d20', toHit: '+0', damage: '1d4', critRange: 20, equipped: true, melee: true } }
 
 const attacks = {
   brawler: async (actor) => {
@@ -160,4 +159,24 @@ test.each([
     note: card.critNeedsHitNote
   }).toEqual(expected)
   expect(Boolean(critTerms)).toBe(expected.isCrit)
+})
+
+// `1d6` is the crit die stepped down, `1d10` the full one a roll in the crit range keeps.
+test.each([
+  ['a backstab that misses is no crit', { roll: 12, ac: 13 }, { isCrit: false, isNaturalCrit: false, critNeedsHit: false, note: '', formula: '' }],
+  ['nor is a miss in the crit range', { roll: 18, ac: 19 }, { isCrit: false, isNaturalCrit: false, critNeedsHit: false, note: '', formula: '' }],
+  ['one that hits is', { roll: 12, ac: 12 }, { isCrit: true, isNaturalCrit: false, critNeedsHit: false, note: '', formula: '1d6+1' }],
+  ['a hit in the crit range is a natural crit', { roll: 18, ac: 18 }, { isCrit: true, isNaturalCrit: true, critNeedsHit: false, note: '', formula: '1d10+1' }],
+  ['with no target the card notes that it needs a hit', { roll: 18 }, { isCrit: true, isNaturalCrit: false, critNeedsHit: true, note: 'DCC.CritNeedsHitNote', formula: '1d10+1' }]
+])('half-elf: %s', async (_name, { roll, ac }, expected) => {
+  weapon.system.critRange = 18
+  targetAC = ac
+  const { card, flags } = await attack('half-elf', roll)
+  expect({
+    isCrit: flags['dcc.isCrit'],
+    isNaturalCrit: flags['dcc.isNaturalCrit'],
+    critNeedsHit: flags['dcc.critNeedsHit'],
+    note: card.critNeedsHitNote,
+    formula: card.critRollFormula
+  }).toEqual(expected)
 })

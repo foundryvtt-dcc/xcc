@@ -266,15 +266,22 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
 
     /* Check for crit or fumble */
     const fumble = (d20RollResult === 1)
-    const naturalCrit = d20RollResult >= critRange
-    const crit = !fumble
+    // As in the system, a backstab crits when it hits. With no target the crit
+    // still rolls, but isn't a natural crit yet: that flag awards Fleeting Luck.
+    const hit = XCCActorSheet.judgeHit(attackRoll, options.targets)
+    const crit = hit !== false
+    const critNeedsHit = hit === undefined
+    const inCritRange = d20RollResult >= critRange
+    const naturalCrit = inCritRange && hit === true
 
     return {
       d20RollResult,
       crit,
+      critNeedsHit,
       formula: game.dcc.DCCRoll.cleanFormula(attackRoll.terms),
       fumble,
       hitsAc: attackRoll.total,
+      inCritRange,
       naturalCrit,
       roll: attackRoll,
       rolled: true,
@@ -383,8 +390,8 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     const luckMod = ensurePlus(actor.system.abilities.lck.mod)
     if (attackRollResult.crit) {
       let critDie = `${weapon.system?.critDie || actor.system.attributes.critical?.die || '1d10'}`
-      // Backstab criticals are reduced by 2 die steps unless it's a natural crit
-      if (!attackRollResult.naturalCrit) { critDie = game.dcc.DiceChain.bumpDie(critDie, -2) }
+      // Backstab criticals are reduced by 2 die steps unless the roll is in the crit range
+      if (!attackRollResult.inCritRange) { critDie = game.dcc.DiceChain.bumpDie(critDie, -2) }
       const { formula, terms: critTerms } = buildCritRoll(actor, `${critDie}${luckMod}`)
       critRollFormula = formula
       const criticalText = game.i18n.localize('DCC.Critical')
@@ -450,6 +457,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
       'dcc.isFumble': attackRollResult.fumble,
       'dcc.isCrit': attackRollResult.crit,
       'dcc.isNaturalCrit': attackRollResult.naturalCrit,
+      'dcc.critNeedsHit': attackRollResult.critNeedsHit,
       'dcc.isMelee': weapon.system?.melee
     }
     game.dcc.FleetingLuck.updateFlags(flags, attackRollResult.roll)
@@ -471,6 +479,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
         damageRoll,
         damageRollFormula,
         critInlineRoll,
+        critNeedsHitNote: attackRollResult.critNeedsHit ? game.i18n.localize('DCC.CritNeedsHitNote') : '',
         critPrompt,
         critRoll,
         critRollFormula,
