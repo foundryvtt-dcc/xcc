@@ -268,3 +268,12 @@ test('athlete: a grapple that misses a known AC says so and has no damage', asyn
     expect(card.damageRollFormula).not.toBe('')
   }
 })
+
+test.each([
+  ['brawler', 'xcc.brawler.unarmedattack'],
+  ['athlete', 'xcc.athlete.grapple']
+])('%s: the card heading names the attack', async (sheet, weapon) => {
+  game.i18n.format = vi.fn((key) => key)
+  await attack(sheet, 12)
+  expect(game.i18n.format).toHaveBeenCalledWith('DCC.AttackRoll', { weapon })
+})

@@ -427,7 +427,7 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     const messageData = {
       user: game.user.id,
       speaker,
-      flavor: game.i18n.format('DCC.AttackRoll', 'xcc.athlete.grapple'),
+      flavor: game.i18n.format('DCC.AttackRoll', { weapon: game.i18n.localize('XCC.Athlete.Grapple').toLowerCase() }),
       flags,
       rolls,
       system: {
@@ -451,7 +451,7 @@ class XCCActorSheetAthlete extends XCCActorSheet {
         hitsAc: attackRollResult.hitsAc,
         targets: game.user.targets,
         weaponId: 'xcc.athlete.grapple',
-        weaponName: 'xcc.athlete.grapple',
+        weaponName: game.i18n.localize('XCC.Athlete.Grapple').toLowerCase(),
         armorTooHeavy: isArmorTooHeavy
       }
     }

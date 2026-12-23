@@ -387,7 +387,7 @@ class XCCActorSheetBrawler extends XCCActorSheet {
     const messageData = {
       user: game.user.id,
       speaker,
-      flavor: game.i18n.format('DCC.AttackRoll', game.i18n.localize('XCC.Brawler.UnarmedAttack').toLowerCase()),
+      flavor: game.i18n.format('DCC.AttackRoll', { weapon: game.i18n.localize('XCC.Brawler.UnarmedAttack').toLowerCase() }),
       flags,
       rolls,
       system: {
