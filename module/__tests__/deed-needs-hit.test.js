@@ -71,6 +71,7 @@ const athlete = (roll) => rollCard(XCCActorSheetAthlete, 'rollGrapple', { faces:
 
 const FAILED = { deedRollSuccess: false, deedNeedsHitNote: '' }
 const SUCCEEDED = { deedRollSuccess: true, deedNeedsHitNote: '' }
+const NEEDS_GRAPPLE = { deedRollSuccess: true, deedNeedsHitNote: 'XCC.Athlete.TechniqueNeedsGrappleNote' }
 
 test.each([
   ['a miss is no deed', { natural: 8, ac: 13 }, FAILED],
@@ -86,9 +87,10 @@ test.each([
 
 test.each([
   ['a grapple that misses the target\'s AC is no technique', { natural: 8, ac: 13 }, FAILED],
-  ['one that reaches it is', { natural: 9, ac: 13 }, SUCCEEDED],
-  ['with no target the card notes that it needs the grapple', { natural: 8 },
-    { deedRollSuccess: true, deedNeedsHitNote: 'XCC.Athlete.TechniqueNeedsGrappleNote' }]
+  ['a natural 1 is not either', { natural: 1 }, FAILED],
+  ['one that reaches it still needs the grapple to succeed', { natural: 9, ac: 13 }, NEEDS_GRAPPLE],
+  ['so does a natural max', { natural: 20, ac: 13 }, NEEDS_GRAPPLE],
+  ['and one with no target', { natural: 8 }, NEEDS_GRAPPLE]
 ])('athlete: %s', async (_name, roll, expected) => {
   expect(await athlete(roll)).toEqual(expected)
 })
