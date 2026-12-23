@@ -7,7 +7,7 @@ import {
 } from '/systems/dcc/module/utilities.js'
 import { globals } from './settings.js'
 import DiceChain from '/systems/dcc/module/dice-chain.js'
-import { signedFormula } from './xcc-utils.js'
+import { buildCritRoll, buildFumbleRoll, signedFormula } from './xcc-utils.js'
 
 class XCCActorSheetHalfElf extends XCCActorSheet {
   /** @inheritDoc */
@@ -382,22 +382,17 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     let critText = ''
     const luckMod = ensurePlus(actor.system.abilities.lck.mod)
     if (attackRollResult.crit) {
-      critRollFormula = `${weapon.system?.critDie || actor.system.attributes.critical?.die || '1d10'}`
+      let critDie = `${weapon.system?.critDie || actor.system.attributes.critical?.die || '1d10'}`
       // Backstab criticals are reduced by 2 die steps unless it's a natural crit
-      if (!attackRollResult.naturalCrit) { critRollFormula = game.dcc.DiceChain.bumpDie(critRollFormula, -2) }
-      critRollFormula += luckMod
+      if (!attackRollResult.naturalCrit) { critDie = game.dcc.DiceChain.bumpDie(critDie, -2) }
+      const { formula, terms: critTerms } = buildCritRoll(actor, `${critDie}${luckMod}`)
+      critRollFormula = formula
       const criticalText = game.i18n.localize('DCC.Critical')
       const critTableText = game.i18n.localize('DCC.CritTable')
       critInlineRoll = await foundry.applications.ux.TextEditor.enrichHTML(`[[/r ${critRollFormula} # ${criticalText} (${critTableText} ${critTableName})]] (${critTableText} ${critTableName})`)
       if (automateDamageFumblesCrits) {
         critPrompt = game.i18n.localize('DCC.Critical')
-        critRoll = game.dcc.DCCRoll.createRoll([
-          {
-            type: 'Compound',
-            dieLabel: game.i18n.localize('DCC.Critical'),
-            formula: critRollFormula
-          }
-        ])
+        critRoll = game.dcc.DCCRoll.createRoll(critTerms)
         await critRoll.evaluate()
         foundry.utils.mergeObject(critRoll.options, { 'dcc.isCritRoll': true })
         rolls.push(critRoll)
@@ -425,18 +420,13 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     let fumbleRoll
     const inverseLuckMod = ensurePlus((parseInt(actor.system.abilities.lck.mod) * -1).toString())
     if (attackRollResult.fumble) {
-      fumbleRollFormula = `${actor.system.attributes.fumble.die}${inverseLuckMod}`
+      const { formula, terms: fumbleTerms } = buildFumbleRoll(actor, `${actor.system.attributes.fumble.die}${inverseLuckMod}`)
+      fumbleRollFormula = formula
       fumbleInlineRoll = await foundry.applications.ux.TextEditor.enrichHTML(`[[/r ${fumbleRollFormula} # Fumble (${fumbleTableName})]] (${fumbleTableName})`)
       fumblePrompt = game.i18n.localize('DCC.RollFumble')
       if (automateDamageFumblesCrits) {
         fumblePrompt = game.i18n.localize('DCC.Fumble')
-        fumbleRoll = game.dcc.DCCRoll.createRoll([
-          {
-            type: 'Compound',
-            dieLabel: game.i18n.localize('DCC.Fumble'),
-            formula: fumbleRollFormula
-          }
-        ])
+        fumbleRoll = game.dcc.DCCRoll.createRoll(fumbleTerms)
         await fumbleRoll.evaluate()
         foundry.utils.mergeObject(fumbleRoll.options, { 'dcc.isFumbleRoll': true })
         rolls.push(fumbleRoll)

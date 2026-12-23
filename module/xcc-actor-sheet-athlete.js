@@ -3,6 +3,7 @@ import XCCActorSheet from './xcc-actor-sheet.js'
 import { ensurePlus, getCritTableResult } from '/systems/dcc/module/utilities.js'
 import * as chat from '/systems/dcc/module/chat.js'
 import { globals } from './settings.js'
+import { buildCritRoll } from './xcc-utils.js'
 
 class XCCActorSheetAthlete extends XCCActorSheet {
   /** @inheritDoc */
@@ -368,19 +369,14 @@ class XCCActorSheetAthlete extends XCCActorSheet {
     let critText = ''
     const luckMod = ensurePlus(this.actor.system.abilities.lck.mod)
     if (attackRollResult.crit) {
-      critRollFormula = `${this.actor.system.class.grappleCritDie}${luckMod}`
+      const { formula, terms: critTerms } = buildCritRoll(this.actor, `${this.actor.system.class.grappleCritDie}${luckMod}`)
+      critRollFormula = formula
       const criticalText = game.i18n.localize('DCC.Critical')
       const critTableText = game.i18n.localize('DCC.CritTable')
       critInlineRoll = await foundry.applications.ux.TextEditor.enrichHTML(`[[/r ${critRollFormula} # ${criticalText} (${critTableText} ${critTableName})]] (${critTableText} ${critTableName})`)
       if (automateDamageFumblesCrits) {
         critPrompt = game.i18n.localize('DCC.Critical')
-        critRoll = game.dcc.DCCRoll.createRoll([
-          {
-            type: 'Compound',
-            dieLabel: game.i18n.localize('DCC.Critical'),
-            formula: critRollFormula
-          }
-        ])
+        critRoll = game.dcc.DCCRoll.createRoll(critTerms)
         await critRoll.evaluate()
         foundry.utils.mergeObject(critRoll.options, { 'dcc.isCritRoll': true })
         rolls.push(critRoll)

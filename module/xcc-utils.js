@@ -58,3 +58,37 @@ export const calculateSpellCheckBonus = function (actor) {
   mod = addSpellCheckOtherMod(mod, actor.system.class.spellCheckOtherMod)
   return blasterDie + ensurePlus(mod)
 }
+
+/**
+ * Build a crit or fumble roll that includes the DCC system's Active Effect
+ * adjustment, the way its own `_rollCritical` / `_rollFumble` do: a labeled
+ * term of its own, so chat shows where it comes from.
+ *
+ * @param {string} dieLabel    Label for the die term
+ * @param {string} baseFormula Die and Luck, e.g. '1d8+1'
+ * @param {number} adjustment  Amount to add to the roll; 0 leaves it unchanged
+ * @param {string} label       Label for the adjustment
+ * @returns {{formula: string, terms: Object[]}} The formula for inline rolls, and the terms for `DCCRoll.createRoll`
+ */
+const adjustedRoll = function (dieLabel, baseFormula, adjustment, label) {
+  const terms = [{ type: 'Compound', dieLabel, formula: baseFormula }]
+  if (!adjustment) return { formula: baseFormula, terms }
+  const modifier = ensurePlus(adjustment)
+  terms.push({ type: 'Modifier', label, formula: modifier, flavor: label })
+  return { formula: `${baseFormula}${modifier}[${label}]`, terms }
+}
+
+/** A crit roll with `system.attributes.critical.otherMod` added (e.g. Warrior's Arm). */
+export const buildCritRoll = function (actor, baseFormula) {
+  const adjustment = parseInt(actor.system.attributes.critical?.otherMod) || 0
+  return adjustedRoll(game.i18n.localize('DCC.Critical'), baseFormula, adjustment, game.i18n.localize('DCC.CritAdjustment'))
+}
+
+/**
+ * A fumble roll with `system.attributes.fumble.otherMod` applied (e.g. The
+ * Broken Star). The key has Luck's sign, positive is better, so it's subtracted.
+ */
+export const buildFumbleRoll = function (actor, baseFormula) {
+  const adjustment = parseInt(actor.system.attributes.fumble?.otherMod) || 0
+  return adjustedRoll(game.i18n.localize('DCC.Fumble'), baseFormula, -adjustment, game.i18n.localize('DCC.FumbleAdjustment'))
+}

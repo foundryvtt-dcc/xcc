@@ -5,7 +5,7 @@ import '/systems/dcc/module/__mocks__/foundry.js'
 
 import XCCActorSheetBrawler from '../xcc-actor-sheet-brawler.js'
 
-let canModify, inserted, clickHandler
+let canModify, inserted, clickHandler, fumbleOtherMod
 
 function makeMessage (flags, { isAuthor = true } = {}) {
   return {
@@ -27,11 +27,15 @@ function makeHtml () {
 
 beforeEach(() => {
   canModify = true
+  fumbleOtherMod = 0
   inserted = null
   clickHandler = null
   game.user = { isGM: false }
   game.i18n.localize = (key) => key
-  ChatMessage.getSpeakerActor = () => ({ canUserModify: () => canModify })
+  ChatMessage.getSpeakerActor = () => ({
+    canUserModify: () => canModify,
+    system: { attributes: { fumble: { otherMod: fumbleOtherMod } } }
+  })
 })
 
 test('no button without the double-ones flag', () => {
@@ -77,4 +81,18 @@ test('clicking rolls the stored formula as a fumble and marks the card', async (
     flags: { 'dcc.RollType': 'Fumble' }
   }))
   expect(message.setFlag).toHaveBeenCalledWith('xcc', 'doubleOnesFumbleRolled', true)
+})
+
+test('the button roll includes the DCC fumble adjustment (#29)', async () => {
+  fumbleOtherMod = 1
+  const createRoll = vi.fn(async () => ({ evaluate: vi.fn(), toMessage: vi.fn() }))
+  game.dcc = { DCCRoll: { createRoll } }
+  XCCActorSheetBrawler.addDoubleOnesFumbleButton(makeMessage({ 'xcc.doubleOnesFumble': 'd4-1' }), makeHtml())
+
+  await clickHandler({ preventDefault: vi.fn() })
+
+  expect(createRoll.mock.calls[0][0]).toEqual([
+    { type: 'Compound', dieLabel: 'DCC.Fumble', formula: 'd4-1' },
+    { type: 'Modifier', label: 'DCC.FumbleAdjustment', formula: '-1', flavor: 'DCC.FumbleAdjustment' }
+  ])
 })
