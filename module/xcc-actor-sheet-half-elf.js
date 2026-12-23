@@ -463,7 +463,7 @@ class XCCActorSheetHalfElf extends XCCActorSheet {
     game.dcc.FleetingLuck.updateFlags(flags, attackRollResult.roll)
 
     // Speaker object for the chat cards
-    const speaker = ChatMessage.getSpeaker({ actor: this })
+    const speaker = ChatMessage.getSpeaker({ actor })
 
     const messageData = {
       user: game.user.id,

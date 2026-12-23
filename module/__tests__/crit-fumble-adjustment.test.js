@@ -180,3 +180,11 @@ test.each([
     formula: card.critRollFormula
   }).toEqual(expected)
 })
+
+// A card with no speaker actor names the user and awards its Mojo to nobody,
+// or to whichever other crawler's token is selected.
+test('half-elf: the backstab card speaks as the attacking actor', async () => {
+  ChatMessage.getSpeaker = vi.fn(() => ({}))
+  await attack('half-elf', 20)
+  expect(ChatMessage.getSpeaker).toHaveBeenCalledWith({ actor: expect.objectContaining({ id: 'a1' }) })
+})
